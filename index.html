@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>JAYD 수영복 실시간 재고 · 신상 알림판</title>
+<meta name="description" content="호주 제이드(JAYD Swimwear) 공홈 실시간 사이즈별 재고, 한글 컬러 배색 필터, 신상·재입고 속보, 졸린/나이키 사이즈 비교표, 호주 직구 관세 계산기." />
+<link rel="manifest" href="./manifest.json" />
+<meta name="theme-color" content="#0b1020" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="JAYD 재고" />
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #121a33;
+    --panel-2: #1a2548;
+    --border: rgba(255,255,255,0.09);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --green: #10b981;
+    --amber: #f59e0b;
+    --pink: #f43f5e;
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.5; -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header {
+    position: sticky; top: 0; z-index: 30;
+    background: rgba(11,16,32,0.92); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .brand h1 { margin: 0; font-size: 17px; letter-spacing: -0.02em; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: rgba(56,189,248,0.14); color: var(--accent); border: 1px solid rgba(56,189,248,0.3);
+  }
+  .pill.green { background: rgba(16,185,129,0.15); color: #34d399; border-color: rgba(16,185,129,0.35); }
+  .pill.amber { background: rgba(245,158,11,0.15); color: #fbbf24; border-color: rgba(245,158,11,0.35); }
+  .pill.pink { background: rgba(244,63,94,0.15); color: #fb7185; border-color: rgba(244,63,94,0.35); }
+  .pill.purple { background: rgba(168,85,247,0.15); color: #c084fc; border-color: rgba(168,85,247,0.35); }
+  .btn {
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    padding: 8px 13px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; transition: 0.15s; text-decoration: none;
+  }
+  .btn:hover { background: #243362; text-decoration: none; }
+  .btn.primary { background: linear-gradient(135deg, #0284c7, #6366f1); border: none; color: #fff; }
+  .btn.green { background: linear-gradient(135deg, #059669, #10b981); border: none; color: #fff; }
+  .btn.sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+  .tabs {
+    display: flex; gap: 4px; padding: 8px 16px 0; border-bottom: 1px solid var(--border);
+    overflow-x: auto; background: var(--panel);
+  }
+  .tab {
+    padding: 10px 14px; border: none; background: transparent; color: var(--muted);
+    font-size: 13.5px; font-weight: 700; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap;
+  }
+  .tab.active { color: #fff; border-bottom-color: var(--accent); }
+  main { max-width: 1360px; margin: 0 auto; padding: 16px 16px 70px; }
+  .section { display: none; }
+  .section.active { display: block; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+  }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi-label { font-size: 11.5px; color: var(--muted); }
+  .kpi-val { font-size: 21px; font-weight: 800; margin-top: 3px; }
+  .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .chip {
+    padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); cursor: pointer;
+    transition: 0.12s;
+  }
+  .chip.active { background: rgba(56,189,248,0.22); color: #fff; border-color: var(--accent); }
+  input, select {
+    background: #0d1428; border: 1px solid var(--border); color: var(--text);
+    border-radius: 9px; padding: 8px 11px; font-size: 13px; font-family: inherit;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 13px; }
+  .pcard {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .pimg-wrap { position: relative; aspect-ratio: 4/4; background: #0e1529; overflow: hidden; }
+  .pimg-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pbadges { position: absolute; top: 8px; left: 8px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .star-btn {
+    position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.25); background: rgba(11,16,32,0.75); color: #cbd5e1;
+    cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center;
+  }
+  .star-btn.watched { color: #fbbf24; border-color: #fbbf24; }
+  .pbody { padding: 12px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
+  .ptitle { font-size: 13.5px; font-weight: 700; line-height: 1.35; }
+  .pcolor { font-size: 12px; color: #cbd5e1; }
+  .pprice { display: flex; align-items: baseline; gap: 7px; font-size: 14px; font-weight: 700; }
+  .pprice .strike { color: var(--muted); text-decoration: line-through; font-size: 12px; font-weight: 400; }
+  .pprice .krw { color: var(--muted); font-size: 12px; font-weight: 500; }
+  .sizes { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; padding-top: 4px; }
+  .sz {
+    font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 7px;
+    border: 1px solid rgba(16,185,129,0.45); background: rgba(16,185,129,0.15); color: #6ee7b7;
+  }
+  .sz:hover { background: rgba(16,185,129,0.32); text-decoration: none; }
+  .sz.oos { border-color: var(--border); background: transparent; color: #475569; text-decoration: line-through; pointer-events: none; }
+  .events-box { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
+  .ev-row {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 9px 11px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); font-size: 12.5px;
+  }
+  .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; }
+  .step-box {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 13px; margin-bottom: 10px;
+  }
+  .step-num {
+    display: inline-flex; width: 22px; height: 22px; border-radius: 999px; background: var(--accent); color: #0b1020;
+    font-size: 12px; font-weight: 800; align-items: center; justify-content: center; margin-right: 6px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 8px 9px; text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  .alert-box {
+    padding: 11px 13px; border-radius: 10px; font-size: 12.5px; margin: 10px 0;
+    border: 1px solid rgba(16,185,129,0.4); background: rgba(16,185,129,0.12); color: #a7f3d0;
+  }
+  .alert-box.danger { border-color: rgba(244,63,94,0.45); background: rgba(244,63,94,0.14); color: #fecdd3; }
+  .alert-box.info { border-color: rgba(56,189,248,0.4); background: rgba(56,189,248,0.12); color: #bae6fd; }
+  .form-row { display: grid; grid-template-columns: 135px 1fr; gap: 8px; align-items: center; margin-bottom: 9px; font-size: 13px; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: #1e293b; color: #fff; padding: 10px 16px; border-radius: 10px;
+    border: 1px solid var(--accent); box-shadow: 0 10px 28px rgba(0,0,0,0.45); font-size: 13px; z-index: 99; display: none;
+    max-width: 90vw; text-align: center;
+  }
+  footer { text-align: center; font-size: 12px; color: var(--muted); padding: 24px 16px; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>🏊‍♀️ JAYD 실시간 재고·신상판</h1>
+    <span class="pill green">🇦🇺 호주 공홈 공식 연동</span>
+    <span class="pill" id="updatedPill">불러오는 중...</span>
+  </div>
+  <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+    <button class="btn sm green" id="browserAlertBtn" onclick="toggleBrowserAlerts()">🔔 브라우저 알림 켜기</button>
+    <button class="btn sm primary" onclick="copyCustomLink()">🔗 내 필터 링크 복사</button>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('stock', this)">🔥 실시간 재고 · 신상 필터</button>
+  <button class="tab" onclick="switchTab('guide', this)">🔔 알림·오픈런 초간단 세팅</button>
+  <button class="tab" onclick="switchTab('size', this)">📏 사이즈표 · 직구 관세 계산기</button>
+</div>
+
+<main>
+  <!-- TAB 1: REALTIME STOCK & CUSTOM FILTER -->
+  <section id="tab-stock" class="section active">
+    <div class="kpi-grid">
+      <div class="card">
+        <div class="kpi-label">🇦🇺 전체 / 입고 상품</div>
+        <div class="kpi-val" id="kpiProducts">-</div>
+        <div class="kpi-sub" id="kpiVariants">불러오는 중</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">💸 세일 중인 상품</div>
+        <div class="kpi-val" style="color:#fb7185" id="kpiSale">-</div>
+        <div class="kpi-sub">할인가 적용 중</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">⭐ 내가 찜한 상품</div>
+        <div class="kpi-val" style="color:#fbbf24" id="kpiFav">0건</div>
+        <div class="kpi-sub">내 기기에 자동 저장</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">📡 최근 신상·재입고</div>
+        <div class="kpi-val" style="color:#38bdf8" id="kpiEvents">0건</div>
+        <div class="kpi-sub">15분마다 자동 갱신</div>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE FILTER BUILDER -->
+    <div class="card" style="margin-bottom:14px; border-color:rgba(56,189,248,0.3);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <div>
+          <strong style="font-size:14.5px;">🎯 내 모델 · 사이즈 · 컬러 콕 집어보기</strong>
+          <div style="font-size:12px; color:var(--muted);">원하는 조건을 클릭한 뒤 <strong>[🔗 내 필터 링크 복사]</strong>나 <strong>[🔔 브라우저 알림 켜기]</strong>를 눌러두세요!</div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn sm" onclick="resetFilters()">🔄 필터 초기화</button>
+        </div>
+      </div>
+
+      <div style="display:grid; gap:9px;">
+        <div>
+          <div style="font-size:11.5px; color:var(--muted); margin-bottom:4px; font-weight:700;">보기 모드</div>
+          <div style="display:flex; flex-wrap:wrap; gap:5px;">
+            <button class="chip active" data-mode="all" onclick="setMode('all', this)">전체</button>
+            <button class="chip" data-mode="instock" onclick="setMode('instock', this)">✅ 지금 구매 가능만</button>
+            <button class="chip" data-mode="oos" onclick="setMode('oos', this)">⏳ 품절 (재입고 대기)</button>
+            <button class="chip" data-mode="sale" onclick="setMode('sale', this)">💸 세일중</button>
+            <button class="chip" data-mode="fav" onclick="setMode('fav', this)">⭐ 내가 찜한 것만</button>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11.5px; color:var(--muted); margin-bottom:4px; font-weight:700;">모델 선택 <span style="font-weight:400;">(여러 개 클릭 가능)</span></div>
+          <div style="display:flex; flex-wrap:wrap; gap:5px;" id="chipModels"></div>
+        </div>
+        <div>
+          <div style="font-size:11.5px; color:var(--muted); margin-bottom:4px; font-weight:700;">내 사이즈</div>
+          <div style="display:flex; flex-wrap:wrap; gap:5px;" id="chipSizes"></div>
+        </div>
+        <div>
+          <div style="font-size:11.5px; color:var(--muted); margin-bottom:4px; font-weight:700;">🎨 한글 컬러 · 배색</div>
+          <div style="display:flex; flex-wrap:wrap; gap:5px;" id="chipColors"></div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding-top:4px;">
+          <input type="text" id="searchInput" placeholder="키워드 검색 (예: cobalt, 이비자, 코발트, 수모)" style="flex:1; min-width:200px;" oninput="renderGrid()" />
+          <label style="font-size:12px; display:flex; align-items:center; gap:5px; cursor:pointer;">
+            <input type="checkbox" id="hideGirls" checked onchange="renderGrid()" /> 아동용(Girls) 숨기기
+          </label>
+          <span id="resultCount" style="font-size:12.5px; font-weight:700; color:var(--accent);">0건</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECENT EVENTS -->
+    <div class="card" style="margin-bottom:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+        <strong>📡 최근 신상 출시 · 재입고 · 세일 속보</strong>
+        <span style="font-size:11.5px; color:var(--muted);">초록 사이즈 버튼 = 공홈 1클릭 체크아웃(Shop Pay) 바로 연결</span>
+      </div>
+      <div class="events-box" id="eventsBox">
+        <div style="font-size:12.5px; color:var(--muted);">불러오는 중...</div>
+      </div>
+    </div>
+
+    <!-- PRODUCT GRID -->
+    <div class="grid" id="productGrid"></div>
+  </section>
+
+  <!-- TAB 2: ZERO-FRICTION NOTIFICATION & OPEN-RUN GUIDE -->
+  <section id="tab-guide" class="section">
+    <div class="two-col">
+      <div class="card">
+        <h2 style="margin-top:0; font-size:16px;">🔔 텔레그램 안 써도 OK! 10초 알림 세팅</h2>
+
+        <div class="step-box">
+          <div style="font-weight:700; margin-bottom:6px;"><span class="step-num">1</span> 내 폰 홈화면에 '내 사이즈 전용 앱'으로 추가 (아이폰·갤럭시 추천!)</div>
+          <p style="font-size:12.5px; color:var(--muted); margin:0 0 8px;">
+            앱 설치 없이 <strong>내가 고른 모델(예: 이비자·레녹스) + 내 사이즈(W8)</strong>만 열리도록 홈화면에 아이콘을 고정해 두세요.
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+            <button class="btn primary sm" onclick="applyUrlForHomeScreen()">⚡ 현재 필터를 주소창에 고정</button>
+            <button class="btn sm" onclick="copyCustomLink()">🔗 내 맞춤 링크 복사</button>
+          </div>
+          <div style="font-size:12px; color:#cbd5e1; line-height:1.65;">
+            • <strong>아이폰(Safari):</strong> 위 [주소창에 고정] 클릭 → 하단 <strong>공유 버튼(⬆️)</strong> → <strong>「홈 화면에 추가」</strong><br/>
+            • <strong>갤럭시(Chrome):</strong> 위 [주소창에 고정] 클릭 → 우측 상단 <strong>메뉴(⋮)</strong> → <strong>「홈 화면에 추가」</strong>
+          </div>
+        </div>
+
+        <div class="step-box">
+          <div style="font-weight:700; margin-bottom:6px;"><span class="step-num">2</span> 브라우저 자동 팝업 알림 켜기 (PC · 안드로이드 Chrome)</div>
+          <p style="font-size:12.5px; color:var(--muted); margin:0 0 8px;">
+            이 페이지를 열어두면 2분마다 새 신상·재입고를 자동 확인해, <strong>내가 고른 모델·사이즈·컬러가 뜨는 순간 팝업 + 알림음</strong>이 울립니다.
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn green sm" id="guideAlertBtn" onclick="toggleBrowserAlerts()">🔔 브라우저 알림 켜기</button>
+            <button class="btn sm" onclick="testBrowserNotification()">🔊 알림 소리 테스트</button>
+          </div>
+        </div>
+
+        <div class="step-box" id="telegramGuideBox">
+          <div style="font-weight:700; margin-bottom:6px;"><span class="step-num">3</span> 폰 잠겨있어도 24시간 푸시 받기 — 텔레그램 1분 시작</div>
+          <p style="font-size:12.5px; color:var(--muted); margin:0 0 8px;">
+            텔레그램을 처음 써보셔도 카카오톡처럼 전화번호 인증 30초면 끝납니다.
+          </p>
+          <div style="font-size:12px; color:#cbd5e1; line-height:1.7; margin-bottom:10px;">
+            ① 아래 버튼으로 텔레그램 앱 설치 (무료)<br/>
+            ② 전화번호 입력 → 문자 인증코드 입력하면 가입 완료<br/>
+            ③ 초대 링크 눌러서 입장 후 우측 상단 <strong>🔔 알림 켜기</strong> 확인!
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;" id="tgButtons">
+            <a class="btn sm" href="https://apps.apple.com/kr/app/telegram-messenger/id686449807" target="_blank" rel="noopener">🍎 아이폰 텔레그램 설치</a>
+            <a class="btn sm" href="https://play.google.com/store/apps/details?id=org.telegram.messenger" target="_blank" rel="noopener">🤖 갤럭시 텔레그램 설치</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0; font-size:16px;">⚡ 인기 컬러 5초 컷 오픈런 필수 준비 (Shop Pay)</h2>
+        <p style="font-size:12.5px; color:var(--muted); margin-top:0;">
+          제이드 인기 배색(이비자·레녹스 W6·W8)은 재입고·신상 오픈 후 몇 분 만에 품절됩니다. 아래 3가지만 미리 해두시면 초록 사이즈 버튼 클릭 후 <strong>5초 만에 결제</strong>할 수 있어요!
+        </p>
+        <div class="step-box">
+          <div style="font-weight:700; margin-bottom:4px;"><span class="step-num">1</span> Shop Pay(샵페이) 계정 미리 저장</div>
+          <div style="font-size:12.5px; color:#cbd5e1;">
+            제이드 공홈에서 아무 상품이나 체크아웃 단계까지 한 번 들어가서 <strong>영문 배송지(호주 배대지 또는 한국 주소) + 해외결제 카드</strong>를 <strong>Shop Pay</strong>에 저장해 두세요.
+          </div>
+        </div>
+        <div class="step-box">
+          <div style="font-weight:700; margin-bottom:4px;"><span class="step-num">2</span> 초록색 ⚡ 사이즈 버튼 = 장바구니 생략 직행</div>
+          <div style="font-size:12.5px; color:#cbd5e1;">
+            이 사이트의 초록색 <code>⚡W8</code> 버튼을 누르면 상품 상세·장바구니 단계를 건너뛰고 <strong>해당 사이즈가 담긴 바로결제 화면</strong>으로 열립니다.
+          </div>
+        </div>
+        <div class="step-box">
+          <div style="font-weight:700; margin-bottom:4px;"><span class="step-num">3</span> 신상 VIP 선오픈(Early Access) 뉴스레터 가입</div>
+          <div style="font-size:12.5px; color:#cbd5e1;">
+            제이드 공홈 하단 <strong>뉴스레터(JAYD Swim Club)</strong>에 이메일을 등록해 두면, 큰 드랍이나 세일 때 일반 오픈보다 <strong>몇 시간 먼저 들어갈 수 있는 VIP 링크/비밀번호</strong>와 첫 구매 할인코드를 받을 수 있습니다.
+          </div>
+        </div>
+        <div class="alert-box info">
+          <strong>💡 직구 배송 꿀팁:</strong> 호주 공홈은 <strong>AU$150 이상(원피스 2벌 = AU$180)</strong>이면 호주 내 배송비(AU$12)가 무료이고, 한국 통관 면세 한도(미화 $150) 안에도 딱 맞습니다!
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: SIZE GUIDE & CUSTOMS CALCULATOR -->
+  <section id="tab-size" class="section">
+    <div class="two-col">
+      <div class="card">
+        <h2 style="margin-top:0; font-size:16px;">📏 JAYD 사이즈 환산표 · 라인업 핏 가이드</h2>
+        <p style="font-size:12px; color:var(--muted); margin-top:0;">커뮤니티 실착 후기 기준 참고표입니다. 토르소(어깨~가랑이)가 길거나 첫 하이컷 도전이면 반 사이즈 업을 권장합니다.</p>
+        <table>
+          <thead>
+            <tr><th>JAYD 사이즈</th><th>졸린(JOLYN)</th><th>나이키·스피도</th><th>국내 의류</th><th>참고 체형</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>W6 (Ladies 6)</strong></td><td>26 ~ 28</td><td>24 ~ 26 (XS)</td><td>44 ~ 마른55</td><td>155~163cm / 45~51kg</td></tr>
+            <tr><td><strong>W8 (Ladies 8)</strong></td><td>28 ~ 30</td><td>26 ~ 28 (S)</td><td>55 ~ 55반</td><td>158~166cm / 50~56kg</td></tr>
+            <tr><td><strong>W10 (Ladies 10)</strong></td><td>30 ~ 32</td><td>28 ~ 30 (M)</td><td>55반 ~ 66</td><td>162~170cm / 55~62kg</td></tr>
+            <tr><td><strong>W12 (Ladies 12)</strong></td><td>32 ~ 34</td><td>30 ~ 32 (L)</td><td>66 ~ 66반</td><td>165~173cm / 61~68kg</td></tr>
+            <tr><td><strong>W14 (Ladies 14)</strong></td><td>34 ~ 36</td><td>32 ~ 34 (XL)</td><td>77</td><td>168cm+ / 67kg+</td></tr>
+          </tbody>
+        </table>
+
+        <h3 style="font-size:14px; margin:16px 0 8px;">인기 라인업별 특징</h3>
+        <table>
+          <thead><tr><th>라인업</th><th>백스타일</th><th>컷 / 커버리지</th><th>특징</th></tr></thead>
+          <tbody>
+            <tr><td><strong>IBIZA</strong></td><td>오픈 크로스백</td><td>하이컷 · Cheeky</td><td>강렬한 콘트라스트 배색, 오픈런 1순위</td></tr>
+            <tr><td><strong>LENNOX</strong></td><td>Fixed Back 듀얼밴드</td><td>하이컷 · Cheeky</td><td>어깨끈 흘러내림 최소, 사이드 컬러 컷아웃</td></tr>
+            <tr><td><strong>ZAMBIA</strong></td><td>Tie-Back 끈조절</td><td>미디엄~치키</td><td>토르소 길이 조절 자유로워 입문자 추천</td></tr>
+            <tr><td><strong>ZIMMY</strong></td><td>Fixed Back</td><td>최고 하이컷 · Cheeky</td><td>다리가 가장 길어 보이는 컷 (롱토르소 별도 출시)</td></tr>
+            <tr><td><strong>TALLOW / APSLEY</strong></td><td>스포츠 고정백</td><td>안정적 커버리지</td><td>강습·장거리 훈련용 안정감</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0; font-size:16px;">🧮 호주 공홈 직구 예상가 · 관세 계산기</h2>
+        <div class="form-row"><label>배송 방식</label>
+          <select id="calcMethod" onchange="calcDuty()">
+            <option value="forwarder">호주 배대지 (AU$150↑ 호주내 무료배송)</option>
+            <option value="direct">한국 직배송 (DHL AU$45)</option>
+          </select>
+        </div>
+        <div class="form-row"><label>개당 가격 (AUD)</label><input id="calcPrice" type="number" value="90" step="0.5" oninput="calcDuty()" /></div>
+        <div class="form-row"><label>구매 벌수</label><input id="calcQty" type="number" value="2" min="1" max="10" oninput="calcDuty()" /></div>
+        <div class="form-row"><label>할인코드 (%)</label><input id="calcDisc" type="number" value="0" min="0" max="70" oninput="calcDuty()" /></div>
+        <div class="form-row"><label>배대지 예상비(총 원)</label><input id="calcShipKrw" type="number" value="15000" step="1000" oninput="calcDuty()" /></div>
+        <div class="form-row"><label>환율 (1 AUD→원)</label><input id="calcFx" type="number" value="920" step="10" oninput="calcDuty()" /></div>
+        <div id="calcAlert"></div>
+        <div id="calcOut" class="step-box" style="margin-top:10px;"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  본 페이지는 호주 JAYD Swimwear 공식 스토어(jaydswimwear.com)의 공개 카탈로그 정보를 15분마다 정리해 보여주는 비공식 재고·사이즈 정보 페이지입니다.
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let SNAP = null;
+let EVENTS = [];
+let SITE_CFG = { fx: { aud_to_krw: 920, aud_to_usd: 0.655 }, telegram_channel_url: '' };
+let COLOR_MAP = {};
+
+const MODEL_CHIPS = ['Ibiza', 'Lennox', 'Zambia', 'Zimmy', 'Tallow', 'Riva', 'Apsley', 'Albi', 'Isla', 'Levanto', 'Finley', 'Swim Cap'];
+const SIZE_CHIPS = [
+  { key: 'Ladies 6', label: 'W6' },
+  { key: 'Ladies 8', label: 'W8' },
+  { key: 'Ladies 10', label: 'W10' },
+  { key: 'Ladies 12', label: 'W12' },
+  { key: 'Ladies 14', label: 'W14' },
+  { key: 'One Size', label: '수모(One)' },
+];
+const COLOR_CHIPS = [
+  'Pink Sorbet', 'Fairy Floss', 'Cobalt', 'Ruby', 'Mykonos', 'Cacao', 'Orchid', 'Lilac Haze',
+  'Carbon', 'Black', 'Navy', 'Murasaki', 'Matcha', 'Daffodil', 'Cove', 'Cancun', 'Storm',
+  'Splice', 'Rave', 'Sangria', 'Atlantic', 'Ignite', 'Blaze', 'Breeze', 'Acai', 'Neon Orange',
+  'Sea Mist', 'Olive', 'Sunshine', 'Fiesta',
+];
+
+const STATE = {
+  mode: 'all',
+  models: new Set(),
+  sizes: new Set(),
+  colors: new Set(),
+  favs: new Set(JSON.parse(localStorage.getItem('jayd_favs_v1') || '[]')),
+  browserAlerts: localStorage.getItem('jayd_browser_alerts_v1') === '1',
+  seenEventKeys: new Set(JSON.parse(localStorage.getItem('jayd_seen_evs_v1') || '[]')),
+};
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => el.style.display = 'none', 3000);
+}
+
+function playChime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.36);
+  } catch (_) {}
+}
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (id === 'size') calcDuty();
+}
+
+function readParamsOrStorage() {
+  const sp = new URLSearchParams(location.search);
+  const saved = JSON.parse(localStorage.getItem('jayd_filters_v1') || '{}');
+  const m = sp.has('models') ? sp.get('models').split(',').filter(Boolean) : (saved.models || []);
+  const s = sp.has('sizes') ? sp.get('sizes').split(',').filter(Boolean) : (saved.sizes || []);
+  const c = sp.has('colors') ? sp.get('colors').split(',').filter(Boolean) : (saved.colors || []);
+  const mode = sp.get('mode') || saved.mode || 'all';
+  STATE.models = new Set(m);
+  STATE.sizes = new Set(s);
+  STATE.colors = new Set(c);
+  STATE.mode = mode;
+  document.querySelectorAll('.chip[data-mode]').forEach(el => el.classList.toggle('active', el.dataset.mode === mode));
+}
+
+function persistFilters() {
+  localStorage.setItem('jayd_filters_v1', JSON.stringify({
+    mode: STATE.mode,
+    models: [...STATE.models],
+    sizes: [...STATE.sizes],
+    colors: [...STATE.colors],
+  }));
+}
+
+function buildFilterUrl() {
+  const url = new URL(location.href.split('?')[0]);
+  if (STATE.mode && STATE.mode !== 'all') url.searchParams.set('mode', STATE.mode);
+  if (STATE.models.size) url.searchParams.set('models', [...STATE.models].join(','));
+  if (STATE.sizes.size) url.searchParams.set('sizes', [...STATE.sizes].join(','));
+  if (STATE.colors.size) url.searchParams.set('colors', [...STATE.colors].join(','));
+  return url.toString();
+}
+
+function copyCustomLink() {
+  const link = buildFilterUrl();
+  history.replaceState(null, '', link);
+  navigator.clipboard.writeText(link)
+    .then(() => toast('🔗 내 맞춤 필터 링크를 복사했습니다! 카톡 나에게 보내기·홈화면 추가에 쓰세요.'))
+    .catch(() => toast('주소창에 맞춤 링크를 적용했습니다! 주소를 복사해 주세요.'));
+}
+
+function applyUrlForHomeScreen() {
+  const link = buildFilterUrl();
+  history.replaceState(null, '', link);
+  toast('⚡ 주소창에 내 맞춤 필터가 고정되었습니다! 지금 바로 브라우저 메뉴에서 [홈 화면에 추가]를 누르세요.');
+}
+
+function setMode(mode, btn) {
+  STATE.mode = mode;
+  document.querySelectorAll('.chip[data-mode]').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  persistFilters();
+  renderGrid();
+}
+
+function toggleChip(group, val) {
+  if (STATE[group].has(val)) STATE[group].delete(val); else STATE[group].add(val);
+  persistFilters();
+  renderFilterChips();
+  renderGrid();
+}
+
+function resetFilters() {
+  STATE.mode = 'all';
+  STATE.models.clear();
+  STATE.sizes.clear();
+  STATE.colors.clear();
+  document.getElementById('searchInput').value = '';
+  document.querySelectorAll('.chip[data-mode]').forEach(el => el.classList.toggle('active', el.dataset.mode === 'all'));
+  persistFilters();
+  history.replaceState(null, '', location.href.split('?')[0]);
+  renderFilterChips();
+  renderGrid();
+  toast('🔄 필터를 초기화했습니다.');
+}
+
+function toggleFav(handle) {
+  if (STATE.favs.has(handle)) STATE.favs.delete(handle); else STATE.favs.add(handle);
+  localStorage.setItem('jayd_favs_v1', JSON.stringify([...STATE.favs]));
+  renderKPIs();
+  renderGrid();
+  toast(STATE.favs.has(handle) ? '⭐ 내 기기에 찜했습니다!' : '찜에서 제외했습니다.');
+}
+
+function renderFilterChips() {
+  document.getElementById('chipModels').innerHTML = MODEL_CHIPS.map(m =>
+    `<button class="chip ${STATE.models.has(m) ? 'active' : ''}" onclick="toggleChip('models','${m}')">${m}</button>`
+  ).join('');
+  document.getElementById('chipSizes').innerHTML = SIZE_CHIPS.map(o =>
+    `<button class="chip ${STATE.sizes.has(o.key) ? 'active' : ''}" onclick="toggleChip('sizes','${o.key}')">${o.label}</button>`
+  ).join('');
+  document.getElementById('chipColors').innerHTML = COLOR_CHIPS.map(c => {
+    const info = COLOR_MAP[c.toLowerCase()];
+    const lbl = info ? `${info[0]} ${info[1].split('(')[0]}` : c;
+    return `<button class="chip ${STATE.colors.has(c) ? 'active' : ''}" title="${c}" onclick="toggleChip('colors','${c}')">${lbl}</button>`;
+  }).join('');
+}
+
+function updateAlertButtons() {
+  const on = STATE.browserAlerts && ('Notification' in window) && Notification.permission === 'granted';
+  const txt = on ? '🔔 브라우저 알림 ON (켜짐)' : '🔔 브라우저 알림 켜기';
+  document.getElementById('browserAlertBtn').textContent = txt;
+  document.getElementById('guideAlertBtn').textContent = txt;
+}
+
+async function toggleBrowserAlerts() {
+  if (!('Notification' in window)) {
+    toast('이 브라우저는 알림을 지원하지 않습니다. 아이폰은 [홈 화면에 추가] 또는 텔레그램을 이용해 주세요!');
+    return;
+  }
+  if (STATE.browserAlerts && Notification.permission === 'granted') {
+    STATE.browserAlerts = false;
+    localStorage.setItem('jayd_browser_alerts_v1', '0');
+    updateAlertButtons();
+    toast('브라우저 알림을 껐습니다.');
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') {
+    toast('브라우저 알림 권한이 거부되었습니다. 주소창 왼쪽 자물쇠 아이콘에서 알림을 허용해 주세요.');
+    return;
+  }
+  STATE.browserAlerts = true;
+  localStorage.setItem('jayd_browser_alerts_v1', '1');
+  // Seed currently visible events as seen so only future new events fire
+  for (const e of EVENTS) STATE.seenEventKeys.add(`${e.at}|${e.type}|${e.h}`);
+  localStorage.setItem('jayd_seen_evs_v1', JSON.stringify([...STATE.seenEventKeys].slice(-200)));
+  updateAlertButtons();
+  playChime();
+  new Notification('🏊‍♀️ JAYD 브라우저 알림 ON!', { body: '페이지를 열어두시면 선택한 모델·사이즈 신상·재입고 시 바로 알려드려요.' });
+  toast('🔔 브라우저 알림이 켜졌습니다!');
+}
+
+function testBrowserNotification() {
+  playChime();
+  if ('Notification' in window && Notification.permission === 'granted') {
+    new Notification('🔥 [테스트] JAYD IBIZA W8 재입고!', { body: '🔵💛 코발트 + 다포딜 · AUD 90 (클릭 시 공홈 이동)' });
+    toast('🔔 테스트 알림을 띄웠습니다!');
+  } else {
+    toast('먼저 [🔔 브라우저 알림 켜기] 버튼으로 권한을 허용해 주세요!');
+  }
+}
+
+function checkNewEventsForBrowserAlert(evs) {
+  if (!STATE.browserAlerts || !('Notification' in window) || Notification.permission !== 'granted') return;
+  let fired = 0;
+  for (const e of evs) {
+    const key = `${e.at}|${e.type}|${e.h}`;
+    if (STATE.seenEventKeys.has(key)) continue;
+    STATE.seenEventKeys.add(key);
+    if (e.g && document.getElementById('hideGirls').checked) continue;
+    const isFav = STATE.favs.has(e.h);
+    if (!isFav) {
+      if (STATE.models.size && e.type !== 'NEW_COLLECTION' && !STATE.models.has(e.m)) continue;
+      if (STATE.colors.size && !([...STATE.colors].some(c => `${e.col || ''} ${e.col_ko || ''}`.toLowerCase().includes(c.toLowerCase())))) continue;
+      if (STATE.sizes.size && e.sz && e.sz.length && !e.sz.some(s => STATE.sizes.has(s))) continue;
+    }
+    if (fired < 3) {
+      const n = new Notification(`JAYD ${e.type === 'NEW_PRODUCT' ? '🆕 신상' : '🔥 재입고'}: ${e.t}`, {
+        body: `${e.col_ko || e.col || ''} · ${(e.sz || []).join(', ')}`,
+      });
+      n.onclick = () => window.open(e.u, '_blank');
+      playChime();
+      fired++;
+    }
+  }
+  localStorage.setItem('jayd_seen_evs_v1', JSON.stringify([...STATE.seenEventKeys].slice(-200)));
+}
+
+function renderKPIs() {
+  if (!SNAP) return;
+  const st = SNAP.stats || {};
+  document.getElementById('updatedPill').textContent = `갱신: ${(SNAP.updated_at || '').replace('T', ' ').slice(5, 16)} KST`;
+  document.getElementById('kpiProducts').textContent = `${st.in_stock_products ?? '-'} / ${st.products ?? '-'}`;
+  document.getElementById('kpiVariants').textContent = `사이즈 재고 ${st.in_stock_variants ?? '-'} / ${st.total_variants ?? '-'}`;
+  document.getElementById('kpiSale').textContent = `${st.sale_products ?? 0}건`;
+  document.getElementById('kpiFav').textContent = `${STATE.favs.size}건`;
+  document.getElementById('kpiEvents').textContent = `${EVENTS.length}건`;
+}
+
+function renderEvents() {
+  const box = document.getElementById('eventsBox');
+  if (!EVENTS.length) {
+    box.innerHTML = '<div style="font-size:12.5px; color:var(--muted);">자동 갱신 대기 중입니다. 15분마다 신상·재입고·세일이 감지되면 여기에 바로 쌓입니다!</div>';
+    return;
+  }
+  const bmap = {
+    NEW_PRODUCT: '<span class="pill green">🆕 신상</span>',
+    RESTOCK: '<span class="pill amber">🔥 재입고</span>',
+    PRICE_DROP: '<span class="pill pink">💸 세일</span>',
+    NEW_COLLECTION: '<span class="pill purple">🎉 신규 컬렉션</span>',
+  };
+  box.innerHTML = EVENTS.slice(0, 30).map(e => {
+    const links = Object.entries(e.ck || {}).slice(0, 4)
+      .map(([sz, u]) => `<a class="sz" href="${u}" target="_blank" rel="noopener">⚡${sz.replace('Ladies ', 'W')}</a>`).join(' ');
+    return `<div class="ev-row">
+      <div>
+        ${bmap[e.type] || ''}
+        <strong style="margin-left:4px;"><a href="${e.u}" target="_blank" rel="noopener">${e.t}</a></strong>
+        ${e.col_ko ? `<span class="pill" style="margin-left:4px;">${e.col_ko}</span>` : ''}
+        <span style="color:var(--muted); margin-left:6px;">${e.p != null ? 'AUD ' + e.p + ' · ' : ''}${(e.at || '').replace('T', ' ').slice(5, 16)}</span>
+      </div>
+      <div style="display:flex; gap:5px; flex-wrap:wrap;">${links}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderGrid() {
+  if (!SNAP) return;
+  const prods = SNAP.products || [];
+  const hideGirls = document.getElementById('hideGirls').checked;
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const rate = (SITE_CFG.fx && SITE_CFG.fx.aud_to_krw) || 920;
+
+  const filtered = prods.filter(p => {
+    if (hideGirls && p.g) return false;
+    if (STATE.mode === 'instock' && !p.in) return false;
+    if (STATE.mode === 'oos' && p.in) return false;
+    if (STATE.mode === 'sale' && !(p.sale && p.in)) return false;
+    if (STATE.mode === 'fav' && !STATE.favs.has(p.h)) return false;
+    if (STATE.models.size && !STATE.models.has(p.m)) return false;
+    if (STATE.colors.size && !([...STATE.colors].some(c => `${p.col || ''} ${p.col_ko || ''}`.toLowerCase().includes(c.toLowerCase())))) return false;
+    if (STATE.sizes.size) {
+      if (STATE.mode === 'oos') {
+        const hasOosSize = (p.v || []).some(v => STATE.sizes.has(v.t) && !v.a);
+        if (!hasOosSize) return false;
+      } else if (STATE.mode === 'instock' || STATE.mode === 'sale') {
+        if (!(p.sz || []).some(s => STATE.sizes.has(s))) return false;
+      } else {
+        const hasSize = (p.v || []).some(v => STATE.sizes.has(v.t));
+        if (!hasSize) return false;
+      }
+    }
+    if (q) {
+      const hay = `${p.t} ${p.m} ${p.col} ${p.col_ko} ${p.cat}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  document.getElementById('resultCount').textContent = `${filtered.length}종`;
+  const grid = document.getElementById('productGrid');
+  grid.innerHTML = filtered.slice(0, 140).map(p => {
+    const isFav = STATE.favs.has(p.h);
+    const krw = Math.round((p.p || 0) * rate).toLocaleString();
+    const badges = [
+      p.sale ? '<span class="pill pink">SALE</span>' : '',
+      !p.in ? '<span class="pill amber">품절</span>' : '',
+      p.g ? '<span class="pill">Girls</span>' : '',
+    ].join('');
+    const sizeHtml = (p.v || []).map(v => {
+      const short = v.t.replace('Ladies ', 'W').replace('Girls ', 'G');
+      const highlight = STATE.sizes.has(v.t) ? ' style="box-shadow:0 0 0 1.5px #38bdf8;"' : '';
+      if (v.a && v.c) {
+        return `<a class="sz"${highlight} href="${v.c}" target="_blank" rel="noopener" title="${v.t} 1클릭 바로결제(Shop Pay)">⚡${short}</a>`;
+      }
+      return `<span class="sz oos"${highlight}>${short}</span>`;
+    }).join('');
+    return `<div class="pcard">
+      <div class="pimg-wrap">
+        ${p.img ? `<img src="${p.img}" loading="lazy" alt="${p.t}" />` : ''}
+        <div class="pbadges">${badges}</div>
+        <button class="star-btn ${isFav ? 'watched' : ''}" onclick="toggleFav('${p.h}')" title="내 기기에 찜하기">${isFav ? '★' : '☆'}</button>
+      </div>
+      <div class="pbody">
+        <div class="ptitle"><a href="${p.u}" target="_blank" rel="noopener">${p.t}</a></div>
+        ${p.col_ko ? `<div class="pcolor">${p.col_ko}</div>` : ''}
+        <div class="pprice">
+          <span>AUD ${p.p ?? '-'}</span>
+          ${p.sale && p.lp ? `<span class="strike">AUD ${p.lp}</span>` : ''}
+          <span class="krw">약 ${krw}원</span>
+        </div>
+        <div class="sizes">${sizeHtml}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function calcDuty() {
+  const method = document.getElementById('calcMethod').value;
+  const price = parseFloat(document.getElementById('calcPrice').value) || 0;
+  const qty = Math.max(1, parseInt(document.getElementById('calcQty').value) || 1);
+  const disc = parseFloat(document.getElementById('calcDisc').value) || 0;
+  const shipKrw = method === 'direct' ? 0 : (parseFloat(document.getElementById('calcShipKrw').value) || 0);
+  const fx = parseFloat(document.getElementById('calcFx').value) || 920;
+  const audUsd = (SITE_CFG.fx && SITE_CFG.fx.aud_to_usd) || 0.655;
+
+  const sub = price * (1 - disc / 100) * qty;
+  const localShipAud = method === 'direct' ? 45 : (sub >= 150 ? 0 : 12);
+  const totalAud = sub + localShipAud;
+  const usd = totalAud * audUsd;
+  const over = usd > 150;
+  const goodsKrw = Math.round(totalAud * fx);
+  const dutyKrw = over ? Math.round((goodsKrw + shipKrw) * 0.23) : 0;
+  const grandTotal = goodsKrw + shipKrw + dutyKrw;
+  const perUnit = Math.round(grandTotal / qty);
+
+  document.getElementById('calcAlert').innerHTML = over
+    ? `<div class="alert-box danger">⚠️ <strong>면세 한도($150 USD) 초과!</strong> 예상 $${usd.toFixed(1)} USD → 관부가세 약 ${dutyKrw.toLocaleString()}원 발생. 2벌 이하로 나눠 사는 게 유리합니다.</div>`
+    : `<div class="alert-box">✅ <strong>관부가세 면세 통과!</strong> 예상 $${usd.toFixed(1)} USD / 한도 $150 USD (${method === 'direct' ? '한국 직배 DHL AU$45 포함' : (localShipAud === 0 ? '호주내 무료배송 달성!' : '호주내 배송비 AU$12 포함')})</div>`;
+
+  document.getElementById('calcOut').innerHTML = `
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:13px;">
+      <div>공홈 결제액: <strong>AUD ${totalAud.toFixed(2)}</strong></div>
+      <div>USD 환산: <strong>$${usd.toFixed(2)}</strong></div>
+      <div>배대지 배송비: <strong>${shipKrw.toLocaleString()}원</strong></div>
+      <div>예상 관부가세: <strong>${dutyKrw.toLocaleString()}원</strong></div>
+      <div style="font-size:14.5px; color:#38bdf8;">총 예상 지출: <strong>${grandTotal.toLocaleString()}원</strong></div>
+      <div style="font-size:14.5px; color:#34d399;">1벌당 체감가: <strong>${perUnit.toLocaleString()}원</strong></div>
+    </div>`;
+}
+
+async function loadData(isPoll = false) {
+  try {
+    const bust = '?t=' + Math.floor(Date.now() / 60000);
+    const [snap, evs, cfg] = await Promise.all([
+      fetch('./data/snapshot.json' + bust).then(r => r.json()),
+      fetch('./data/events.json' + bust).then(r => r.json()).catch(() => []),
+      fetch('./site-config.json' + bust).then(r => r.json()).catch(() => SITE_CFG),
+    ]);
+    SNAP = snap;
+    EVENTS = Array.isArray(evs) ? evs : [];
+    SITE_CFG = cfg || SITE_CFG;
+    COLOR_MAP = snap.color_map || {};
+    if (isPoll) checkNewEventsForBrowserAlert(EVENTS);
+    if (!isPoll) {
+      readParamsOrStorage();
+      if (SITE_CFG.telegram_channel_url) {
+        const tg = document.getElementById('tgButtons');
+        tg.insertAdjacentHTML('afterbegin', `<a class="btn primary sm" href="${SITE_CFG.telegram_channel_url}" target="_blank" rel="noopener">🚀 JAYD 알림 텔레그램 입장하기</a>`);
+      }
+    }
+    renderFilterChips();
+    renderKPIs();
+    renderEvents();
+    renderGrid();
+    updateAlertButtons();
+    calcDuty();
+  } catch (e) {
+    document.getElementById('updatedPill').textContent = '데이터 로딩 오류';
+  }
+}
+
+loadData(false);
+setInterval(() => loadData(true), 120000);
+</script>
+</body>
+</html>
