@@ -198,25 +198,36 @@ def ucp_page(cursor: str | None = None) -> dict[str, Any]:
     raise RuntimeError("unreachable")
 
 
-def fetch_collections_sitemap() -> dict[str, dict[str, str]]:
+def fetch_sitemaps() -> tuple[set[str], dict[str, dict[str, str]]]:
     ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9", "img": "http://www.google.com/schemas/sitemap-image/1.1"}
     req = urllib.request.Request(SITEMAP_INDEX, headers={"User-Agent": "Mozilla/5.0"})
     idx = ET.fromstring(urllib.request.urlopen(req, timeout=20).read())
-    out: dict[str, dict[str, str]] = {}
+    prod_handles: set[str] = set()
+    colls: dict[str, dict[str, str]] = {}
     for sm in idx.findall("s:sitemap/s:loc", ns):
         loc = (sm.text or "").strip()
-        if "sitemap_collections_" not in loc:
-            continue
-        root = ET.fromstring(urllib.request.urlopen(urllib.request.Request(loc, headers={"User-Agent": "Mozilla/5.0"}), timeout=20).read())
-        for u in root.findall("s:url", ns):
-            uloc = (u.findtext("s:loc", default="", namespaces=ns) or "").strip()
-            if "/collections/" not in uloc:
-                continue
-            h = uloc.rsplit("/collections/", 1)[1].split("?", 1)[0].strip("/")
-            img = u.find("img:image", ns)
-            title = (img.findtext("img:title", default="", namespaces=ns) if img is not None else "") or urllib.parse.unquote(h).replace("-", " ").title()
-            out[h] = {"h": h, "t": title.strip(), "u": uloc}
-    return out
+        if "sitemap_products_" in loc:
+            root = ET.fromstring(urllib.request.urlopen(urllib.request.Request(loc, headers={"User-Agent": "Mozilla/5.0"}), timeout=20).read())
+            for u in root.findall("s:url", ns):
+                uloc = (u.findtext("s:loc", default="", namespaces=ns) or "").strip()
+                if "/products/" in uloc:
+                    prod_handles.add(uloc.rsplit("/products/", 1)[1].split("?", 1)[0].strip("/"))
+        elif "sitemap_collections_" in loc:
+            root = ET.fromstring(urllib.request.urlopen(urllib.request.Request(loc, headers={"User-Agent": "Mozilla/5.0"}), timeout=20).read())
+            for u in root.findall("s:url", ns):
+                uloc = (u.findtext("s:loc", default="", namespaces=ns) or "").strip()
+                if "/collections/" not in uloc:
+                    continue
+                h = uloc.rsplit("/collections/", 1)[1].split("?", 1)[0].strip("/")
+                img = u.find("img:image", ns)
+                title = (img.findtext("img:title", default="", namespaces=ns) if img is not None else "") or urllib.parse.unquote(h).replace("-", " ").title()
+                colls[h] = {"h": h, "t": title.strip(), "u": uloc}
+    return prod_handles, colls
+
+
+def pid_num(pid: str) -> int:
+    m = re.search(r"(\d+)$", str(pid or ""))
+    return int(m.group(1)) if m else 0
 
 
 def fetch_all_products() -> list[dict[str, Any]]:
@@ -288,12 +299,16 @@ def main() -> None:
     ts = now_kst()
     prev_snap = json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8")) if SNAPSHOT_PATH.exists() else None
     prev_events = json.loads(EVENTS_PATH.read_text(encoding="utf-8")) if EVENTS_PATH.exists() else []
-    seen = json.loads(SEEN_PATH.read_text(encoding="utf-8")) if SEEN_PATH.exists() else {"handles": [], "collections": []}
+    seen = json.loads(SEEN_PATH.read_text(encoding="utf-8")) if SEEN_PATH.exists() else {"handles": [], "collections": [], "max_seen_pid": 0}
     seen_handles = set(seen.get("handles") or [])
     seen_colls = set(seen.get("collections") or [])
+    max_pid = int(seen.get("max_seen_pid") or 0)
 
-    prods = fetch_all_products()
-    colls = fetch_collections_sitemap()
+    sm_handles, colls = fetch_sitemaps()
+    # Keep only active storefront products (in live sitemap) so UCP archived ghost products never pollute public board or events
+    prods = [p for p in fetch_all_products() if not sm_handles or p["h"] in sm_handles]
+    if max_pid == 0 and prev_snap:
+        max_pid = max((pid_num(p["id"]) for p in (prev_snap.get("products") or []) if not sm_handles or p["h"] in sm_handles), default=0)
     new_events: list[dict[str, Any]] = []
 
     if prev_snap:
@@ -302,7 +317,9 @@ def main() -> None:
             old = prev_by_id.get(p["id"])
             if old is None:
                 avail = [v for v in p["v"] if v["a"]]
-                is_ret = p["h"] in seen_handles
+                pnum = pid_num(p["id"])
+                is_old_gen = max_pid > 0 and pnum > 0 and pnum < max_pid - 50_000_000_000
+                is_ret = (p["h"] in seen_handles) or is_old_gen
                 if is_ret and not avail:
                     continue
                 new_events.append({
@@ -340,6 +357,7 @@ def main() -> None:
 
     seen_handles.update(p["h"] for p in prods if p["h"])
     seen_colls.update(colls.keys())
+    max_pid = max([max_pid] + [pid_num(p["id"]) for p in prods])
 
     # Sort products: in-stock adult swimsuits first, then rest
     prods.sort(key=lambda p: (p["g"], not p["in"], not p["sale"], p["m"], p["t"]))
@@ -362,7 +380,7 @@ def main() -> None:
 
     write_json(SNAPSHOT_PATH, snap_out)
     write_json(EVENTS_PATH, merged_events)
-    write_json(SEEN_PATH, {"handles": sorted(seen_handles), "collections": sorted(seen_colls)})
+    write_json(SEEN_PATH, {"handles": sorted(seen_handles), "collections": sorted(seen_colls), "max_seen_pid": max_pid})
     print(f"Updated public data at {ts}: {len(prods)} products ({in_v}/{tot_v} variants in stock), +{len(new_events)} events")
 
 
